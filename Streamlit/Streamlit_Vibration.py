@@ -71,7 +71,7 @@ if page == pages[1] :
 
     with col_texte:
         data = {
-        "Tâche": ["T1", "T2", "T3"],
+        "Objectif": ["O1", "O2", "O3"],
         "Cible": [
             "Détection : \n sain / défectueux",
             "Localisation (defaut) : \nSain / IR (bague interne) / B (bille) / OR (bague externe) \n 4 classes",
@@ -98,7 +98,8 @@ if page == pages[1] :
 
         # Génère un tableau HTML propre sans la colonne d'index (0, 1, 2)
         st.markdown(
-            df_html.to_html(index=False, escape=False),
+            "<style>th { text-align: center !important; vertical-align: middle !important; }</style>"
+            + df_html.to_html(index=False, escape=False),
             unsafe_allow_html=True,
         )
 
@@ -234,7 +235,7 @@ if page == pages[4] :
         "Défauts manqués": [
             "1",
             "1",
-            "<b>0</b>",
+            "0",
             "1",
             "0",
             "1",
@@ -249,7 +250,7 @@ if page == pages[4] :
             "190 (27 %)",
             "144 (20 %)",
             "59 (8,4 %)",
-            "<b>54 (7,6 %)</b>",
+            "54 (7,6 %)",
         ],
         "F1 Macro": [
             "68 %",
@@ -312,12 +313,10 @@ if page == pages[4] :
     
     st.write("## Comparaison Deep Learning et Machines Learning ")    
     
-    st.write(":blue[Pour le choix du modèle, le modèle le plus simple et efficace a été retenu: Random Forest.]")
-    st.write(":blue[l'auto encoder ne couvrant pas toutes les tâches a été écarté.]")
-    st.write(":blue[Le Deep Learning a été écarté il ne surpasse pas les résultats de Random Forest, il est moins facile à interpreter et  plus plus gourmand en ressources]")
+
             
     data = {
-        "Tâche": ["T1", "T2", "T3"],
+        "Objectif": ["O1", "O2", "O3"],
         "Cible": [
             "Détection : \n sain / défectueux",
             "Localisation (defaut) : \nSain / IR (bague interne) / B (bille) / OR (bague externe) \n 4 classes",
@@ -331,7 +330,7 @@ if page == pages[4] :
                 "Bon ","Bon",
                 "Faible \n jeu de données insuffisant",
         ],
-        "Deep Lerning \n AUTO ENCODER": [
+        "Deep Lerning \n AUTOENCODER": [
                 "Bon ","Non applicable",
                 "Non applicable",
         ],
@@ -342,13 +341,20 @@ if page == pages[4] :
     # Remplace chaque saut de ligne \n par une balise HTML <br>
     df_html = df.replace(r"\n", "<br>", regex=True)
 
+    df_html.columns = [col.replace("\n", "<br>") for col in df_html.columns]
+
+
+    
     # Génère un tableau HTML propre sans la colonne d'index (0, 1, 2)
     st.markdown(
-        df_html.to_html(index=False, escape=False),
+        "<style>th { text-align: center !important; vertical-align: middle !important; }</style>"
+        + df_html.to_html(index=False, escape=False),
         unsafe_allow_html=True,
     )
     
-        
+    st.write(":blue[Pour le choix du modèle, le modèle le plus simple et efficace a été retenu: Random Forest.]")
+    st.write(":blue[L'auto-encoder ne couvrant pas toutes les tâches a été écarté.]")
+    st.write(":blue[Le Deep Learning a été écarté car il ne surpasse pas les résultats de Random Forest, il est moins facile à interpreter et plus gourmand en ressources]")    
         
         
         
