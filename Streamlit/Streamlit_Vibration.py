@@ -212,13 +212,15 @@ if page == pages[4] :
     
     col_marge, col_texte = st.columns([2, 14])
     with col_texte:        
-        st.write(":blue[Synthèse des prédictions sur FE (Comparaison des modèles)]**")
+        st.write(":blue[Les résultats etant très bons pour DE, afin de privilégier un modèle plus robuste, nous avons pris également en compte les prédictions sur FE.]")
+        st.write(":blue[Synthèse des prédictions sur FE (Comparaison des modèles)]")
+        st.write(":blue[Les 5 modèles ont été testé sur 4 combinaisons : ]")        
     
     col_marge, col_texte = st.columns([4, 12])
     with col_texte:   
-        st.write(":blue[Les 5 modèles ont été testé sur 4 combinaisons : ]")
-        st.write(":blue[defaut /classe        &      Indicateurs Temporels / Spectraux  ]")
-        
+    
+        st.write("**:blue[             Defaut      /     Classe]**")
+        st.write("**:blue[ Indicateurs Temporels    /     Indicateurs Temporels + Spectraux]**")
     data = {
         "Cible": ["defaut", "defaut","defaut","defaut","classe","classe","classe","classe",],
         "Variables": ["Temporels","Temporels","Temp. + spectraux","Temp. + spectraux","Temporels","Temporels","Temp. + spectraux","Temp. + spectraux",],
@@ -232,7 +234,7 @@ if page == pages[4] :
             "Random Forest",
             "Gradient Boosting",
         ],
-        "Défauts manqués": [
+        "Défauts manqués FE": [
             "1",
             "1",
             "0",
@@ -242,7 +244,7 @@ if page == pages[4] :
             "2",
             "3",
         ],
-        "Fausses alertes": [
+        "Fausses alertes FE": [
             "153 (22 %)",
             "164 (23 %)",
             "67 (9,5 %)",
@@ -252,7 +254,7 @@ if page == pages[4] :
             "59 (8,4 %)",
             "54 (7,6 %)",
         ],
-        "F1 Macro": [
+        "F1 Macro FE": [
             "68 %",
             "60 %",
             "65 %",
@@ -262,6 +264,16 @@ if page == pages[4] :
             "34 %",
             "34 %",
         ],
+        "F1 Macro DE": [
+                    "97 %",
+                    "96 %",
+                    "99 %",
+                    "99 %",
+                    "91 %",
+                    "93 %",
+                    "97 %",
+                    "97 %",
+                ],
     }
 
     
@@ -293,7 +305,7 @@ if page == pages[4] :
     df_html = df_filtre.replace(r"\n", "<br>", regex=True)
 
     styler = df_html.style.hide(axis="index").set_properties(
-        subset=["Défauts manqués", "Fausses alertes", "F1 Macro"],
+        subset=["Défauts manqués FE", "Fausses alertes FE", "F1 Macro FE","F1 Macro DE"],
         **{"text-align": "left"},
     )
 
