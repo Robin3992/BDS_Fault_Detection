@@ -814,14 +814,14 @@ if page == pages[5] :          # Random Forest
     def charger_modele_rf():
         """Le modèle de la page 7 : forêt aléatoire apprise sur le roulement DE, charges 0 à 2 HP."""
         bundle = joblib.load(RACINE / "Sources" / "Fitted_models" / "modele_RF_trained_DE_charge_0_1_2.joblib")
-        return bundle["modele"], bundle["scaler"], list(bundle["features"])
+        return bundle["modele"], list(bundle["features"])
 
 
     toutes = charger_table()
     de = toutes[toutes["roulement"] == "DE"]
     test_de = de[de["charge"] == 3]
     test_fe = plan_equilibre(toutes[toutes["roulement"] == "FE"])
-    modele, scaler, features_rf = charger_modele_rf()
+    modele, features_rf = charger_modele_rf()
     if features_rf != INDICATEURS:
         st.error(f"Les indicateurs du modèle ({features_rf}) ne correspondent pas à ceux de la page.")
         st.stop()
@@ -837,7 +837,7 @@ if page == pages[5] :          # Random Forest
         f"un tirage aléatoire des fenêtres et, à chaque nœud, {noeud}. "
         "Pour classer une fenêtre, chaque arbre vote, et la forêt retient la classe majoritaire.\n\n"
         "Cette page explore **le modèle de la page 7** : appris sur le roulement **DE aux charges 0 à 2 HP**, "
-        "à partir des 9 indicateurs standardisés et avec des classes rééquilibrées. Ses réglages sont ceux "
+        "à partir des 9 indicateurs et avec des classes rééquilibrées. Ses réglages sont ceux "
         f"retenus par l'optimisation (section 6.4) : {N_ARBRES} arbres, profondeur maximale {profondeur}."
     )
 
@@ -885,9 +885,9 @@ if page == pages[5] :          # Random Forest
 
     num_arbre = st.slider("Arbre de la forêt à afficher", 1, len(modele.estimators_), 1)
     arbre = modele.estimators_[num_arbre - 1]
-    X_brut = fenetre[INDICATEURS].to_numpy(dtype=float)       # valeurs réelles, pour l'affichage
-    X = scaler.transform(fenetre[INDICATEURS])                 # valeurs standardisées, comme à l'apprentissage
-    noeuds = arbre.decision_path(X).indices                     # nœuds traversés, de la racine à la feuille
+    X = fenetre[INDICATEURS]                                   # valeurs réelles : le modèle n'est pas standardisé
+    X_brut = X.to_numpy(dtype=float)
+    noeuds = arbre.decision_path(X_brut).indices                     # nœuds traversés, de la racine à la feuille
     structure = arbre.tree_
     PROFONDEUR = 3                                               # niveaux dessinés
 
@@ -901,9 +901,9 @@ if page == pages[5] :          # Random Forest
             else:
                 j = structure.feature[n]
                 var = INDICATEURS[j]
-                seuil = structure.threshold[n] * scaler.scale_[j] + scaler.mean_[j]   # seuil en unités réelles
+                seuil = structure.threshold[n]
                 valeur = X_brut[0, j]
-                sens = "≤" if X[0, j] <= structure.threshold[n] else ">"
+                sens = "≤" if X_brut[0, j] <= structure.threshold[n] else ">"
                 lignes.append(f"{k + 1}. {var} = {valeur:.3g} {sens} {seuil:.3g} "
                             f"→ branche {'gauche' if sens == '≤' else 'droite'}")
         return lignes
@@ -923,12 +923,6 @@ if page == pages[5] :          # Random Forest
                 if boite is not None:
                     boite.set_facecolor("gold" if n in actifs else "white")
                     boite.set_alpha(1.0 if n in actifs else 0.6)
-                lignes = texte.split("\n")                     # seuil standardisé -> unités réelles
-                if len(lignes) > 1 and " <= " in lignes[1]:
-                    var, s = lignes[1].split(" <= ")
-                    j = INDICATEURS.index(var)
-                    lignes[1] = f"{var} <= {float(s) * scaler.scale_[j] + scaler.mean_[j]:.3g}"
-                    a.set_text("\n".join(lignes))
             elif texte in ("True", "False"):                    # étiquettes des branches en français
                 a.set_text("oui" if texte == "True" else "non")
         ax_a.set_title(f"Arbre n° {num_arbre} (3 premiers niveaux) — en jaune : le chemin suivi", fontsize=10)
@@ -951,7 +945,7 @@ if page == pages[5] :          # Random Forest
 
     # ---------------------------------------------------------------- 4.3 Vote
     st.header(f"6.3 Le vote des {N_ARBRES} arbres")
-    votes = pd.Series([classes[int(a.predict(X)[0])] for a in modele.estimators_]).value_counts()
+    votes = pd.Series([classes[int(a.predict(X_brut)[0])] for a in modele.estimators_]).value_counts()
     votes = votes.reindex(ORDRE, fill_value=0)
     fig_v, ax_v = plt.subplots(figsize=(8, 2.8))
     b = ax_v.bar([NOMS[c] for c in ORDRE], votes.values, color=[COULEURS[c] for c in ORDRE])
@@ -1004,7 +998,7 @@ if page == pages[5] :          # Random Forest
     for m in MESURES:
         affichage.loc[m] = [f"{100 * float(v):.1f} %" for v in tableau.loc[m]]
     st.dataframe(affichage)
-    st.caption("Données : roulement DE, 9 indicateurs standardisés, 4 classes (sain, IR, B, OR). "
+    st.caption("Données : roulement DE, 9 indicateurs, 4 classes (sain, IR, B, OR). "
                "Apprentissage et validation croisée : charges 0 à 2 HP, classes équilibrées. "
                "Test : charge 3 HP, jamais vue.")
 
@@ -1298,7 +1292,7 @@ if page == pages[6] :
     @st.cache_resource
     def charger_modele():
         bundle = joblib.load(MODELE_RF)
-        return bundle["modele"], bundle["scaler"]
+        return bundle["modele"]
 
 
     # --- Mise en page -----------------------------------------------------------------
@@ -1359,8 +1353,8 @@ if page == pages[6] :
             with st.spinner("Calcul des indicateurs (fenêtres de 0,2 s)..."):
                 table = table_fenetres(x, fs, rpm, roulement)
 
-            rf, scaler = charger_modele()
-            X = scaler.transform(table[FEATURES])     # INDISPENSABLE : mêmes stats que l'entraînement
+            rf = charger_modele()
+            X = table[FEATURES]                       # le modèle est appris sur les valeurs réelles
             table["prediction"] = rf.predict(X)
             proba = pd.DataFrame(rf.predict_proba(X),
                                 columns=[LIBELLES.get(c, c) for c in rf.classes_])
