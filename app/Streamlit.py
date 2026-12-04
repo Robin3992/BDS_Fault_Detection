@@ -49,7 +49,7 @@ pages=["1.  Introduction projet",
        "4.	Pseudo Réplicat : un piège ?",
        "5.	Choix du modèle Machine Learning",
        "6.	Random Forest",
-       "7.	Prédition avec random forest", 
+       "7.	Prédiction avec Random Forest", 
        "8.	Conclusion"]
 
 page=st.sidebar.radio("Aller vers", pages)
@@ -206,8 +206,6 @@ if page == pages[1] :
 
 if page == pages[2] : 
     st.write(f"## {pages[2]}")
-    st.write("### Donnees Signal Brut  ")
-    st.write("### Les indicateurs ")
     
 
 
@@ -243,10 +241,9 @@ if page == pages[2] :
     fichiers, extraits, table = charger_donnees()
     amplitude_max = max(np.abs(x).max() for x in extraits.values())
 
-    st.title("2. Analyse exploratoire")
 
-    # ---------------------------------------------------------------- 2.1 Signal brut
-    st.header("2.1 Le signal brut")
+    # ---------------------------------------------------------------- 3.1 Signal brut
+    st.header("3.1 Le signal brut")
 
     roulement = st.radio("Roulement (et capteur)", list(ROULEMENTS), format_func=ROULEMENTS.get,
                         horizontal=True, key="roulement_21")
@@ -366,8 +363,8 @@ if page == pages[2] :
         st.caption("Pointillés : 1re, 2e et 3e harmoniques des fréquences caractéristiques du roulement choisi. "
                 "Bande filtrée avant l'enveloppe : 2–5 kHz.")
 
-    # ---------------------------------------------------------------- 2.2 Indicateurs
-    st.header("2.2 Les indicateurs")
+    # ---------------------------------------------------------------- 3.2 Indicateurs
+    st.header("3.2 Les indicateurs")
 
     INDICATEURS = {
         "RMS": ("Énergie moyenne du signal", "temporel"),
@@ -407,7 +404,7 @@ if page == pages[2] :
             "- **Proche de l'usage industriel** : une machine surveillée est mesurée par de courtes "
             "acquisitions répétées, pas par un long enregistrement continu.\n\n"
             "Le revers : les fenêtres d'un même enregistrement se ressemblent énormément. "
-            "Ce ne sont pas des observations indépendantes (partie 3)."
+            "Ce ne sont pas des observations indépendantes (page 4)."
         )
     fig_f, ax_f = plt.subplots(figsize=(11, 2.2))
     t_1s = np.arange(len(x)) / FS
@@ -457,8 +454,8 @@ if page == pages[2] :
     if roulement_22 == "DE":
         st.info(MESSAGES[indicateur])
 
-    # ---------------------------------------------------------------- 2.3 DE contre FE
-    st.header("2.3 Deux roulements, deux signatures")
+    # ---------------------------------------------------------------- 3.3 DE contre FE
+    st.header("3.3 Deux roulements, deux signatures")
     st.write("Les mêmes défauts ont été créés sur les deux roulements. Ont-ils la même signature ?")
 
     c5, c6, c7 = st.columns([2, 1, 1])
@@ -506,7 +503,6 @@ if page == pages[2] :
 
 if page == pages[3] : 
     st.write(f"## {pages[3]}")
-    st.write("### Pseudo réplicat : un piège ?  ")
 
 
 
@@ -554,9 +550,8 @@ if page == pages[3] :
 
     toutes = charger_table()
 
-    st.title("3. Pseudo-réplicats : un piège ?")
 
-    roulement_3 = st.radio("Roulement étudié (sections 3.1 à 3.3)", ["DE", "FE"], horizontal=True,
+    roulement_3 = st.radio("Roulement étudié (sections 4.1 et 4.2)", ["DE", "FE"], horizontal=True,
                         format_func={"DE": "Côté entraînement (DE)", "FE": "Côté ventilateur (FE)"}.get,
                         key="roulement_3")
     table = plan_equilibre(toutes[toutes["roulement"] == roulement_3])
@@ -566,8 +561,8 @@ if page == pages[3] :
                 "est retenu (6 h de préférence, sinon 3 h ou 12 h). Pour la bague extérieure, un "
                 "« roulement » peut donc regrouper des positions différentes.")
 
-    # ---------------------------------------------------------------- 3.1
-    st.header("3.1 Des fenêtres presque identiques")
+    # ---------------------------------------------------------------- 4.1
+    st.header("4.1 Des fenêtres presque identiques")
 
     indicateur = st.selectbox("Indicateur", INDICATEURS, index=0)
 
@@ -644,8 +639,8 @@ if page == pages[3] :
     st.caption("Décomposition emboîtée et séquentielle. Un seul roulement par diamètre : la ligne "
             "« roulement » mélange l'effet de la taille du défaut et celui du roulement lui-même.")
 
-    # ---------------------------------------------------------------- 3.2
-    st.header("3.2 Quarante enregistrements, mais dix roulements")
+    # ---------------------------------------------------------------- 4.2
+    st.header("4.2 Quarante enregistrements, mais dix roulements")
 
     LOCALISATION = {"Sain": "Sain", "IR": "Bague intérieure", "B": "Bille",
                     "OR": "Bague extérieure (6 h)" if roulement_3 == "DE" else "Bague extérieure (3, 6 ou 12 h)"}
@@ -669,8 +664,8 @@ if page == pages[3] :
     )
     st.info("La taille d'échantillon réelle n'est pas le nombre de fenêtres, mais le nombre de roulements.")
 
-    # # ---------------------------------------------------------------- 3.3
-    # st.header("3.3 Le piège en chiffres")
+    # # ---------------------------------------------------------------- 4.3
+    # st.header("4.3 Le piège en chiffres")
     # st.write("Peut-on prédire le **diamètre du défaut** (0,007\", 0,014\" ou 0,021\") à partir des "
     #          "9 indicateurs ? Une forêt aléatoire est évaluée de deux façons :")
     # st.markdown(
@@ -708,8 +703,8 @@ if page == pages[3] :
     #                "pas la taille du défaut. Sur des roulements nouveaux, il fait à peine mieux que le "
     #                "hasard. C'est pourquoi tous nos modèles ont été validés **par roulement**.")
 
-    # # ---------------------------------------------------------------- 3.4
-    # st.header("3.4 Changer de roulement")
+    # # ---------------------------------------------------------------- 4.4
+    # st.header("4.4 Changer de roulement")
     # st.write("Une forêt aléatoire apprend à **localiser le défaut** (sain, IR, B ou OR) à partir des "
     #          "9 indicateurs. On la teste de deux façons :")
     # st.markdown(
@@ -775,7 +770,7 @@ if page == pages[3] :
 
     #     st.success("Sur le roulement qui a servi à l'apprentissage, le modèle localise presque sans erreur. "
     #                "Sur l'autre roulement, la localisation se dégrade et des fausses alertes apparaissent : "
-    #                "le sain FE est plus énergétique et un même défaut n'y a pas la même signature (section 2.3). "
+    #                "le sain FE est plus énergétique et un même défaut n'y a pas la même signature (section 3.3). "
     #                "Le modèle a appris **un roulement**, pas **un type de défaut**.")
 
 
@@ -841,7 +836,7 @@ if page == pages[5] :          # Random Forest
         f"retenus par l'optimisation (section 6.4) : {N_ARBRES} arbres, profondeur maximale {profondeur}."
     )
 
-    # ---------------------------------------------------------------- 4.1 Importance
+    # ---------------------------------------------------------------- 6.1 Importance
     st.header("6.1 Quels indicateurs comptent ?")
     serie = pd.Series(modele.feature_importances_, index=INDICATEURS).sort_values()
 
@@ -866,7 +861,7 @@ if page == pages[5] :          # Random Forest
             "- des indicateurs **très corrélés** (RMS, Pic, RMS_bande) se partagent l'importance : un "
             "indicateur peu important n'est pas forcément inutile, il peut être remplacé par un autre."
         )
-    # ---------------------------------------------------------------- 4.2 Chemin
+    # ---------------------------------------------------------------- 6.2 Chemin
     st.header("6.2 Le chemin d'une prédiction")
 
     c1, c2, c3, c4 = st.columns(4)
@@ -943,7 +938,7 @@ if page == pages[5] :          # Random Forest
     st.caption(f"Cet arbre traverse {len(noeuds)} nœuds ; seuls les {PROFONDEUR} premiers niveaux sont "
             "dessinés, la suite du chemin est détaillée en texte.")
 
-    # ---------------------------------------------------------------- 4.3 Vote
+    # ---------------------------------------------------------------- 6.3 Vote
     st.header(f"6.3 Le vote des {N_ARBRES} arbres")
     votes = pd.Series([classes[int(a.predict(X_brut)[0])] for a in modele.estimators_]).value_counts()
     votes = votes.reindex(ORDRE, fill_value=0)
@@ -959,7 +954,7 @@ if page == pages[5] :          # Random Forest
         st.error(f"La forêt prédit **{NOMS[prediction]}** ({votes.max()} arbres sur {N_ARBRES}) au lieu de "
                 f"**{NOMS[vraie_classe]}**.")
 
-    # ---------------------------------------------------------------- 4.4 Optimisation
+    # ---------------------------------------------------------------- 6.4 Optimisation
     st.header("6.4 Optimisation des hyperparamètres")
     st.markdown(
         "Une forêt aléatoire a des **hyperparamètres** : des réglages choisis avant l'apprentissage, "
@@ -1011,7 +1006,7 @@ if page == pages[5] :          # Random Forest
         f"réglage manuel obtenait **{100 * ancien['F1 macro CV']:.1f} %** et "
         f"**{100 * ancien['Exactitude test']:.1f} %** (écart sur le test : {ecart:+.1f} points). "
         + ("Le réglage des hyperparamètres change donc peu le résultat : c'est le **découpage des "
-           "données** entre apprentissage et test qui détermine la performance mesurée (partie 3)."
+           "données** entre apprentissage et test qui détermine la performance mesurée (page 4)."
            if abs(ecart) < 2 else
            ("Le réglage optimisé apporte un gain mesurable sur ce test." if ecart > 0 else
             "Sur ce test, l'ancien réglage faisait mieux : le score de validation croisée, qui guide "
@@ -1037,9 +1032,9 @@ if page == pages[5] :          # Random Forest
 if page == pages[4] :          # Choix du modèle Machine Learning
     st.write(f"## {pages[4]}")
     
-    st.write("## Pourquoi le choix de Random Forest en modèle? ")
+    st.header("5.1 Pourquoi le choix de Random Forest ?")
     
-    st.write("### Selection de Random Forest parmi les modèles de Machines Learning ")
+    st.write("**Sélection de Random Forest parmi les modèles de Machine Learning**")
     
     col_marge, col_texte = st.columns(Tabulation_text)
     with col_texte:
@@ -1158,7 +1153,7 @@ if page == pages[4] :          # Choix du modèle Machine Learning
     """)
     
     
-    st.write("## Comparaison Deep Learning et Machines Learning ")    
+    st.header("5.2 Comparaison Deep Learning et Machine Learning")    
     
 
             
@@ -1296,13 +1291,12 @@ if page == pages[6] :
 
 
     # --- Mise en page -----------------------------------------------------------------
-    st.title("Détection des défauts de roulement")
     # st.markdown("<h1 style='text-align: center;'>Détection et diagnostic des défauts de roulement</h1>", unsafe_allow_html=True)
     st.caption("Banc d'essai CWRU — Random Forest sur 9 indicateurs vibratoires par fenêtre de 0,2 s "
             "(modèle entraîné sur le capteur DE, charges 0-2 HP).")
 
     # st.divider()
-    st.markdown("# ⚙️ Input")
+    st.markdown("### ⚙️ Paramètres")
 
     # fichier = st.file_uploader("Fichier `.mat` CWRU (12 kHz)", type=["mat"])
     defaut = None
@@ -1364,7 +1358,7 @@ if page == pages[6] :
             confiance = proba[LIBELLES.get(diagnostic, diagnostic)].mean()
 
             st.divider()
-            st.markdown("# 📊 Résultats")
+            st.markdown("### 📊 Résultats")
 
         
 
