@@ -1,0 +1,3 @@
+Modèle,n_estimators,max_depth,min_samples_leaf,min_samples_split,max_features,class_weight,F1 macro CV,Exactitude test,F1 macro test,Fausses alertes test,Défauts manqués test
+Réglage optimisé (pages 5 et 7),800,16,1,5,None,None,0.8246088211981334,0.9785932721712538,0.9765871007647323,0.0,0.0
+Ancien réglage manuel,400,None,2,2,sqrt,balanced,0.8129628664313943,0.9801223241590215,0.978447554230543,0.0,0.0

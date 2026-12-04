@@ -191,7 +191,10 @@ if __name__ == "__main__":
     # 2. Entraînement avec optimisation des hyperparamètres
     #    (CV groupée par fichier grâce à g_train : pas de fuite entre plis)
     # rf = optimiser_rf(X_train, y_train, groupes=g_train, grille=GRILLE_RF)
-    rf = entrainer_rf_rapide(X_train, y_train)
+    # Modèle retenu : le meilleur réglage de l'optimisation (CV groupée par fichier, F1 macro).
+    # Avec random_state=42, la recherche redonne le même réglage : 800 arbres, max_depth=16,
+    # min_samples_split=5, max_features=None. entrainer_rf_rapide = ancien réglage manuel.
+    rf = optimiser_rf(X_train, y_train, groupes=g_train)
 
     # Sauvegarde du modèle entraîné
     # joblib.dump(rf, RACINE / "Sources" / "Fitted_models"
