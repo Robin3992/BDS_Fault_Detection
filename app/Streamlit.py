@@ -47,11 +47,10 @@ pages=["1.  Introduction projet",
        "2.  Présentation du contexte",
        "3.	Analyse Exploratoire", 
        "4.	Pseudo Réplicat : un piège ?",
-       "5.	Random Forest",
-       "6.	Choix du modèle Machine Learning",
+       "5.	Choix du modèle Machine Learning",
+       "6.	Random Forest",
        "7.	Prédition avec random forest", 
-       "8.	Conclusion", 
-       "9.  Annexes"]
+       "8.	Conclusion"]
 
 page=st.sidebar.radio("Aller vers", pages)
 
@@ -781,8 +780,8 @@ if page == pages[3] :
 
 
 
-if page == pages[4] :
-    st.write(f"## {pages[4]}")
+if page == pages[5] :          # Random Forest
+    st.write(f"## {pages[5]}")
 
 
 
@@ -799,7 +798,8 @@ if page == pages[4] :
 
     @st.cache_data
     def charger_table():
-        return pd.read_csv(RACINE / "app" / "donnees" / "indicateurs.csv", dtype={"position": "string"})
+        # Indicateurs calculés par le code de Sources/ (bande 1–4 kHz), comme pour le modèle de la page 7
+        return pd.read_csv(RACINE / "app" / "donnees" / "indicateurs_modele_RF.csv", dtype={"position": "string"})
 
 
     def plan_equilibre(df):
@@ -811,32 +811,38 @@ if page == pages[4] :
 
 
     @st.cache_resource
-    def entrainer(_apprentissage, cle_cache):
-        """Forêt aléatoire apprise sur le roulement DE, charges 0 à 2 HP."""
-        modele = RandomForestClassifier(n_estimators=300, class_weight="balanced",
-                                        random_state=0, n_jobs=-1)
-        modele.fit(_apprentissage[INDICATEURS], _apprentissage["defaut"])
-        return modele
+    def charger_modele_rf():
+        """Le modèle de la page 7 : forêt aléatoire apprise sur le roulement DE, charges 0 à 2 HP."""
+        bundle = joblib.load(RACINE / "Sources" / "Fitted_models" / "modele_RF_trained_DE_charge_0_1_2.joblib")
+        return bundle["modele"], list(bundle["features"])
 
 
     toutes = charger_table()
     de = toutes[toutes["roulement"] == "DE"]
-    apprentissage = de[de["charge"] <= 2]
     test_de = de[de["charge"] == 3]
     test_fe = plan_equilibre(toutes[toutes["roulement"] == "FE"])
-    modele = entrainer(apprentissage, len(apprentissage))
+    modele, features_rf = charger_modele_rf()
+    if features_rf != INDICATEURS:
+        st.error(f"Les indicateurs du modèle ({features_rf}) ne correspondent pas à ceux de la page.")
+        st.stop()
     classes = list(modele.classes_)
+    N_ARBRES = len(modele.estimators_)
 
-    st.title("4. La forêt aléatoire")
+    reglages = modele.get_params()
+    noeud = ("examine les 9 indicateurs" if reglages["max_features"] is None
+             else "ne regarde qu'une partie des indicateurs")
+    profondeur = "illimitée" if reglages["max_depth"] is None else f"{reglages['max_depth']} niveaux"
     st.markdown(
-        "Une **forêt aléatoire** est un ensemble de **300 arbres de décision**. Chaque arbre apprend sur "
-        "un tirage aléatoire des fenêtres et, à chaque nœud, ne regarde qu'une partie des indicateurs. "
+        f"Une **forêt aléatoire** est un ensemble de **{N_ARBRES} arbres de décision**. Chaque arbre apprend sur "
+        f"un tirage aléatoire des fenêtres et, à chaque nœud, {noeud}. "
         "Pour classer une fenêtre, chaque arbre vote, et la forêt retient la classe majoritaire.\n\n"
-        "Ici, la forêt apprend sur le roulement **DE aux charges 0 à 2 HP**, à partir des 9 indicateurs."
+        "Cette page explore **le modèle de la page 7** : appris sur le roulement **DE aux charges 0 à 2 HP**, "
+        "à partir des 9 indicateurs et avec des classes rééquilibrées. Ses réglages sont ceux "
+        f"retenus par l'optimisation (section 6.4) : {N_ARBRES} arbres, profondeur maximale {profondeur}."
     )
 
     # ---------------------------------------------------------------- 4.1 Importance
-    st.header("4.1 Quels indicateurs comptent ?")
+    st.header("6.1 Quels indicateurs comptent ?")
     serie = pd.Series(modele.feature_importances_, index=INDICATEURS).sort_values()
 
     fig, ax = plt.subplots(figsize=(9, 3.6))
@@ -861,7 +867,7 @@ if page == pages[4] :
             "indicateur peu important n'est pas forcément inutile, il peut être remplacé par un autre."
         )
     # ---------------------------------------------------------------- 4.2 Chemin
-    st.header("4.2 Le chemin d'une prédiction")
+    st.header("6.2 Le chemin d'une prédiction")
 
     c1, c2, c3, c4 = st.columns(4)
     source = c1.radio("Fenêtre à classer", ["DE, 3 HP (charge non vue)", "FE (roulement jamais vu)"])
@@ -879,8 +885,9 @@ if page == pages[4] :
 
     num_arbre = st.slider("Arbre de la forêt à afficher", 1, len(modele.estimators_), 1)
     arbre = modele.estimators_[num_arbre - 1]
-    X = fenetre[INDICATEURS].to_numpy(dtype=float)
-    noeuds = arbre.decision_path(X).indices                     # nœuds traversés, de la racine à la feuille
+    X = fenetre[INDICATEURS]                                   # valeurs réelles : le modèle n'est pas standardisé
+    X_brut = X.to_numpy(dtype=float)
+    noeuds = arbre.decision_path(X_brut).indices                     # nœuds traversés, de la racine à la feuille
     structure = arbre.tree_
     PROFONDEUR = 3                                               # niveaux dessinés
 
@@ -892,10 +899,11 @@ if page == pages[4] :
                 classe = classes[int(np.argmax(structure.value[n][0]))]
                 lignes.append(f"**{k + 1}. Feuille atteinte → l'arbre vote « {NOMS[classe]} »**")
             else:
-                var = INDICATEURS[structure.feature[n]]
+                j = structure.feature[n]
+                var = INDICATEURS[j]
                 seuil = structure.threshold[n]
-                valeur = X[0, structure.feature[n]]
-                sens = "≤" if valeur <= seuil else ">"
+                valeur = X_brut[0, j]
+                sens = "≤" if X_brut[0, j] <= structure.threshold[n] else ">"
                 lignes.append(f"{k + 1}. {var} = {valeur:.3g} {sens} {seuil:.3g} "
                             f"→ branche {'gauche' if sens == '≤' else 'droite'}")
         return lignes
@@ -936,8 +944,8 @@ if page == pages[4] :
             "dessinés, la suite du chemin est détaillée en texte.")
 
     # ---------------------------------------------------------------- 4.3 Vote
-    st.header("4.3 Le vote des 300 arbres")
-    votes = pd.Series([classes[int(a.predict(X)[0])] for a in modele.estimators_]).value_counts()
+    st.header(f"6.3 Le vote des {N_ARBRES} arbres")
+    votes = pd.Series([classes[int(a.predict(X_brut)[0])] for a in modele.estimators_]).value_counts()
     votes = votes.reindex(ORDRE, fill_value=0)
     fig_v, ax_v = plt.subplots(figsize=(8, 2.8))
     b = ax_v.bar([NOMS[c] for c in ORDRE], votes.values, color=[COULEURS[c] for c in ORDRE])
@@ -946,78 +954,88 @@ if page == pages[4] :
     st.pyplot(fig_v)
     prediction = votes.idxmax()
     if prediction == vraie_classe:
-        st.success(f"La forêt prédit **{NOMS[prediction]}** ({votes.max()} arbres sur 300) : c'est la bonne classe.")
+        st.success(f"La forêt prédit **{NOMS[prediction]}** ({votes.max()} arbres sur {N_ARBRES}) : c'est la bonne classe.")
     else:
-        st.error(f"La forêt prédit **{NOMS[prediction]}** ({votes.max()} arbres sur 300) au lieu de "
+        st.error(f"La forêt prédit **{NOMS[prediction]}** ({votes.max()} arbres sur {N_ARBRES}) au lieu de "
                 f"**{NOMS[vraie_classe]}**.")
 
     # ---------------------------------------------------------------- 4.4 Optimisation
-    st.header("4.4 Optimisation des hyperparamètres")
+    st.header("6.4 Optimisation des hyperparamètres")
     st.markdown(
         "Une forêt aléatoire a des **hyperparamètres** : des réglages choisis avant l'apprentissage, "
-        "et non appris à partir des données. Deux sont optimisés ici :\n"
-        "- **`n_estimators`** : le nombre d'arbres de la forêt ;\n"
-        "- **`max_depth`** : la profondeur maximale de chaque arbre, c'est-à-dire le nombre maximal "
-        "de questions successives avant d'atteindre une feuille.\n\n"
-        "Trois méthodes de recherche ont été comparées. Chacune évalue les combinaisons par "
-        "**validation croisée** (score CV), puis le meilleur réglage est vérifié sur un **jeu de test** "
-        "mis de côté."
+        "et non appris à partir des données. Six ont été optimisés :\n"
+        "- **`n_estimators`** : le nombre d'arbres (200, 400 ou 800) ;\n"
+        "- **`max_depth`** : la profondeur maximale d'un arbre (illimitée, 8, 16 ou 32) ;\n"
+        "- **`min_samples_leaf`** et **`min_samples_split`** : le nombre minimal de fenêtres dans une "
+        "feuille, et pour couper un nœud ;\n"
+        "- **`max_features`** : le nombre d'indicateurs examinés à chaque nœud ;\n"
+        "- **`class_weight`** : la pondération éventuelle des classes.\n\n"
+        "La grille compte 1 080 combinaisons. La **recherche aléatoire** (`RandomizedSearchCV`) en tire "
+        "30 au hasard et évalue chacune par **validation croisée à 3 plis groupée par fichier** : les "
+        "fenêtres d'un même enregistrement ne sont jamais à la fois en apprentissage et en validation. "
+        "Le critère est le **F1 macro**, qui donne le même poids aux quatre classes."
     )
 
-    with st.expander("Les trois méthodes de recherche"):
+    @st.cache_data
+    def charger_optimisation():
+        dossier = RACINE / "app" / "donnees"
+        # keep_default_na=False : la valeur "None" (profondeur illimitée...) reste un texte
+        return (pd.read_csv(dossier / "optimisation_rf_resume.csv", dtype=str, keep_default_na=False),
+                pd.read_csv(dossier / "optimisation_rf_essais.csv", keep_default_na=False,
+                            dtype={"max_depth": str, "max_features": str, "class_weight": str}))
+
+    resume, essais = charger_optimisation()
+    resume["Modèle"] = ["Réglage optimisé (pages 6 et 7)", "Ancien réglage manuel"]
+    MESURES = ["F1 macro CV", "Exactitude test", "F1 macro test", "Fausses alertes test",
+               "Défauts manqués test"]
+    for m in MESURES:
+        resume[m] = resume[m].astype(float)
+
+    tableau = resume.set_index("Modèle").T
+    lignes_reglages = ["n_estimators", "max_depth", "min_samples_leaf", "min_samples_split",
+                       "max_features", "class_weight"]
+    affichage = tableau.loc[lignes_reglages].copy()
+    for m in MESURES:
+        affichage.loc[m] = [f"{100 * float(v):.1f} %" for v in tableau.loc[m]]
+    st.dataframe(affichage)
+    st.caption("Données : roulement DE, 9 indicateurs, 4 classes (sain, IR, B, OR). "
+               "Apprentissage et validation croisée : charges 0 à 2 HP, classes équilibrées. "
+               "Test : charge 3 HP, jamais vue.")
+
+    optimise, ancien = resume.iloc[0], resume.iloc[1]
+    ecart = 100 * (optimise["Exactitude test"] - ancien["Exactitude test"])
+    st.info(
+        f"Le réglage retenu par l'optimisation, utilisé dans les pages 6 et 7, obtient "
+        f"**{100 * optimise['F1 macro CV']:.1f} %** de F1 macro en validation croisée et "
+        f"**{100 * optimise['Exactitude test']:.1f} %** d'exactitude sur la charge non vue. L'ancien "
+        f"réglage manuel obtenait **{100 * ancien['F1 macro CV']:.1f} %** et "
+        f"**{100 * ancien['Exactitude test']:.1f} %** (écart sur le test : {ecart:+.1f} points). "
+        + ("Le réglage des hyperparamètres change donc peu le résultat : c'est le **découpage des "
+           "données** entre apprentissage et test qui détermine la performance mesurée (partie 3)."
+           if abs(ecart) < 2 else
+           ("Le réglage optimisé apporte un gain mesurable sur ce test." if ecart > 0 else
+            "Sur ce test, l'ancien réglage faisait mieux : le score de validation croisée, qui guide "
+            "l'optimisation, ne coïncide pas toujours avec le score du test."))
+    )
+
+    with st.expander("Pourquoi le score de validation croisée est plus bas que celui du test ?"):
         st.markdown(
-            "- **GridSearchCV (recherche sur grille)** : on fixe une liste de valeurs pour chaque "
-            "hyperparamètre et on teste **toutes les combinaisons**. Exhaustif, mais le coût explose "
-            "avec le nombre de paramètres et de valeurs.\n"
-            "- **RandomizedSearchCV (recherche aléatoire)** : on tire **au hasard** un nombre fixé de "
-            "combinaisons. Moins coûteux, et souvent aussi efficace, car seuls quelques paramètres "
-            "comptent vraiment.\n"
-            "- **BayesSearchCV (optimisation bayésienne)** : chaque essai tient compte des résultats "
-            "des précédents. Un modèle statistique prédit les zones prometteuses et l'algorithme y "
-            "concentre ses essais. Utile quand chaque évaluation coûte cher."
+            "La validation croisée groupée par fichier peut écarter, dans un même pli, **tous les "
+            "enregistrements d'un roulement** : elle mesure alors en partie la performance sur un "
+            "roulement jamais vu, d'où un score plus bas et très variable d'un pli à l'autre. Le test, "
+            "lui, porte sur la charge de 3 HP de roulements que le modèle a vus aux autres charges : "
+            "c'est la situation la plus favorable."
         )
 
-    resultats_optim = pd.DataFrame(
-        {"Méthode": ["Recherche sur grille", "Recherche aléatoire", "Optimisation bayésienne"],
-        "n_estimators": [200, 200, 200],
-        "max_depth": [30, 20, 20],
-        "Score CV": [0.872000, 0.873333, 0.874667],
-        "Exactitude test": [0.88, 0.88, 0.87]})
-    st.dataframe(resultats_optim.style.format({"Score CV": "{:.3f}", "Exactitude test": "{:.2f}"}),
-                hide_index=True)
+    with st.expander("Les 30 combinaisons évaluées, de la meilleure à la moins bonne"):
+        st.dataframe(essais.rename(columns={"mean_test_score": "F1 macro CV (moyenne)",
+                                            "std_test_score": "F1 macro CV (écart-type)"})
+                     .style.format({"F1 macro CV (moyenne)": "{:.3f}",
+                                    "F1 macro CV (écart-type)": "{:.3f}"}),
+                     hide_index=True)
 
-    st.caption("Données : [roulement, classes prédites, indicateurs]. Validation croisée : "
-            "[découpage : par fenêtre, par enregistrement, par charge ?]. Jeu de test : [lequel].")
-
-    fig_o, ax_o = plt.subplots(figsize=(9, 3))
-    pos = np.arange(len(resultats_optim))
-    b1 = ax_o.bar(pos - 0.18, 100 * resultats_optim["Score CV"], 0.36, label="Score CV", color="tab:gray")
-    b2 = ax_o.bar(pos + 0.18, 100 * resultats_optim["Exactitude test"], 0.36, label="Exactitude test",
-                color="tab:purple")
-    ax_o.bar_label(b1, fmt="%.1f", fontsize=8)
-    ax_o.bar_label(b2, fmt="%.0f", fontsize=8)
-    ax_o.set_xticks(pos, resultats_optim["Méthode"])
-    ax_o.set_ylim(80, 92)
-    ax_o.set_ylabel("%")
-    ax_o.legend(loc="upper left")
-    ax_o.set_title("Les trois méthodes aboutissent au même résultat")
-    st.pyplot(fig_o)
-
-    st.info(
-        "Les trois méthodes convergent vers des réglages presque identiques (**200 arbres**, "
-        "profondeur **20 à 30**) et des scores qui ne diffèrent que de quelques millièmes, soit moins "
-        "que la variabilité d'une validation croisée. L'optimisation confirme qu'au-delà d'environ "
-        "200 arbres, ajouter des arbres n'apporte plus rien, et qu'une profondeur de 20 suffit : les "
-        "arbres atteignent rarement plus de niveaux. Le choix de la méthode de recherche importe donc "
-        "peu ici ; c'est le **découpage des données** entre apprentissage et test qui détermine la "
-        "performance mesurée (partie 3)."
-    )
-
-
-
-
-if page == pages[5] :
-    st.write(f"## {pages[5]}")
+if page == pages[4] :          # Choix du modèle Machine Learning
+    st.write(f"## {pages[4]}")
     
     st.write("## Pourquoi le choix de Random Forest en modèle? ")
     
@@ -1336,9 +1354,9 @@ if page == pages[6] :
                 table = table_fenetres(x, fs, rpm, roulement)
 
             rf = charger_modele()
-            # X = scaler.transform(table[FEATURES])     # INDISPENSABLE : mêmes stats que l'entraînement
-            table["prediction"] = rf.predict(table[FEATURES])
-            proba = pd.DataFrame(rf.predict_proba(table[FEATURES]),
+            X = table[FEATURES]                       # le modèle est appris sur les valeurs réelles
+            table["prediction"] = rf.predict(X)
+            proba = pd.DataFrame(rf.predict_proba(X),
                                 columns=[LIBELLES.get(c, c) for c in rf.classes_])
 
             comptes = table["prediction"].value_counts()
@@ -1377,7 +1395,7 @@ if page == pages[6] :
             st.dataframe(tableau, hide_index=True)
 
             with st.expander("Détail fenêtre par fenêtre", expanded=False):
-                detail = table[["fenetre"] + FEATURES + ["prediction"]].copy()
+                detail = table[["fenetre"] + FEATURES + ["prediction"]].rename(columns={"prediction": "pred."})
                 for c in proba.columns:                      # une colonne de proba par classe, après "prediction"
                     detail[f"proba {c}"] = [f"{p:.0%}" for p in proba[c]]
                 st.dataframe(detail, hide_index=True, use_container_width=True)
@@ -1396,300 +1414,16 @@ if page == pages[6] :
 
 if page == pages[7] :
     st.write(f"## {pages[7]}")
-    st.write(f"### Conclusion du projet")
 
-
-
-
-
-
-
-
-
-
-if page == pages[8] :
-    st.write(f"## {pages[8]}")
-
-    st.write("### Tableau comparatif des modèles de Machine Learning et Deep Learning")
-    html_table = """
-    <style>
-        .comp-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            font-size: 13.5px;
-            color: #1f2937;
-            margin-bottom: 1.5rem;
-        }
-        .comp-table th, .comp-table td {
-            border: 1px solid #cbd5e1;
-            padding: 8px 10px;
-            vertical-align: middle;
-            line-height: 1.35;
-        }
-        /* En-têtes */
-        .th-top {
-            background-color: #d9e2ec;
-            color: #102a43;
-            font-weight: 700;
-            text-align: center;
-        }
-        .th-sub {
-            background-color: #2b547e;
-            color: #ffffff;
-            font-weight: 700;
-            text-align: center;
-        }
-        .th-model {
-            background-color: #e6ecf5;
-            color: #102a43;
-            text-align: center;
-            vertical-align: top;
-        }
-        .th-criteres {
-            background-color: #1b365d;
-            color: #ffffff;
-            font-weight: 700;
-            text-align: center;
-            font-size: 14.5px;
-        }
-        /* Sections intermédiaires */
-        .sec-row {
-            background-color: #c6d9f1;
-            color: #1f497d;
-            font-weight: 700;
-            font-style: italic;
-            text-align: left;
-        }
-        /* Colonne Critères */
-        .crit-col {
-            background-color: #ffffff;
-            text-align: left;
-            width: 24%;
-        }
-        .crit-bold {
-            font-weight: 700;
-        }
-        .crit-sub {
-            font-weight: 700;
-            font-size: 12.5px;
-        }
-        /* Couleurs des cellules de résultats */
-        .bg-green {
-            background-color: #eaf4e7;
-            text-align: center;
-        }
-        .bg-green-left {
-            background-color: #eaf4e7;
-            text-align: left;
-        }
-        .bg-red {
-            background-color: #fbeaea;
-            text-align: center;
-        }
-        .bg-red-left {
-            background-color: #fbeaea;
-            text-align: left;
-        }
-        .bg-gray {
-            background-color: #f3f4f6;
-            text-align: center;
-        }
-        .bg-white-left {
-            background-color: #ffffff;
-            text-align: left;
-        }
-        .small-note {
-            font-size: 11.5px;
-            font-weight: 400;
-            display: block;
-            margin-top: 3px;
-        }
-    </style>
-
-    <table class="comp-table">
-        <thead>
-            <tr>
-                <th style="border: none; background: transparent;"></th>
-                <th colspan="3" class="th-top">Modèles</th>
-            </tr>
-            <tr>
-                <th style="border: none; background: transparent;"></th>
-                <th class="th-sub" style="width: 25%;">Machine Learning</th>
-                <th colspan="2" class="th-sub" style="width: 51%;">Deep Learning</th>
-            </tr>
-            <tr>
-                <th class="th-criteres">Critères</th>
-                <th class="th-model">
-                    <b>Random Forest</b>
-                    <span class="small-note">(également testés :<br>régression logistique, k-NN,<br>SVM à noyau RBF, Gradient Boosting)</span>
-                </th>
-                <th class="th-model" style="width: 25.5%;">
-                    <b>Réseau de neurones convolutif<br>1D (CNN)</b>
-                </th>
-                <th class="th-model" style="width: 25.5%;">
-                    <b>Auto-encodeur<br>convolutif (Conv1D-AE)</b>
-                </th>
-            </tr>
-        </thead>
-        <tbody>
-            <!-- SECTION 1 -->
-            <tr>
-                <td colspan="4" class="sec-row">1. Évaluation des tâches</td>
-            </tr>
-            <tr>
-                <td class="crit-col"><span class="crit-bold">Détection</span><br><span class="crit-sub">sain / défectueux</span></td>
-                <td class="bg-green"><b>Bon</b></td>
-                <td class="bg-green"><b>Bon</b></td>
-                <td class="bg-green"><b>Bon</b></td>
-            </tr>
-            <tr>
-                <td class="crit-col"><span class="crit-bold">Localisation (defaut)</span><br><span class="crit-sub">Sain / IR / B / OR — 4 classes</span></td>
-                <td class="bg-green"><b>Bon</b></td>
-                <td class="bg-green"><b>Bon</b></td>
-                <td class="bg-gray">Non applicable</td>
-            </tr>
-            <tr>
-                <td class="crit-col"><span class="crit-bold">Sévérité : diamètre (classe)</span><br><span class="crit-sub">10 classes</span></td>
-                <td class="bg-red"><b>Faible</b><br>(jeu de données insuffisant)</td>
-                <td class="bg-red"><b>Faible</b><br>(jeu de données insuffisant)</td>
-                <td class="bg-gray">Non applicable</td>
-            </tr>
-            <tr>
-                <td class="crit-col"><span class="crit-bold">Couverture des tâches</span></td>
-                <td class="bg-green">+ Couvre l'ensemble des tâches</td>
-                <td class="bg-green">+ Couvre l'ensemble des tâches</td>
-                <td class="bg-white-left">– Pas de prédiction du type de défaut ni de la sévérité</td>
-            </tr>
-            <tr>
-                <td class="crit-col"><span class="crit-bold">Performance obtenue</span></td>
-                <td class="bg-green">+ Résultats satisfaisants<br>dans un contexte maîtrisé (CWRU)</td>
-                <td class="bg-red">– Ne surpasse pas Machine Learning<br>(jeu de test CWRU)</td>
-                <td class="bg-green">+ Résultats satisfaisants<br>dans des contextes variés</td>
-            </tr>
-
-            
-        </tbody>
-    </table>
-    """
-
-    st.markdown(html_table, unsafe_allow_html=True)
-        
-    html_table_sec2 = """
-    <style>
-        .comp-table-2 {
-            width: 100%;
-            border-collapse: collapse;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            font-size: 13.5px;
-            color: #1f2937;
-            margin-bottom: 1.5rem;
-        }
-        .comp-table-2 th, .comp-table-2 td {
-            border: 1px solid #cbd5e1;
-            padding: 8px 10px;
-            vertical-align: middle;
-            line-height: 1.35;
-        }
-        .th-model-2 {
-            background-color: #d9e2ec;
-            color: #102a43;
-            text-align: center;
-            vertical-align: top;
-            font-weight: 700;
-        }
-        .th-criteres-2 {
-            background-color: #1b365d;
-            color: #ffffff;
-            font-weight: 700;
-            text-align: center;
-            font-size: 14.5px;
-        }
-        .sec-row-2 {
-            background-color: #c6d9f1;
-            color: #1f497d;
-            font-weight: 700;
-            font-style: italic;
-            text-align: left;
-        }
-        .crit-col-2 {
-            background-color: #ffffff;
-            text-align: left;
-            font-weight: 700;
-            width: 24%;
-        }
-        .bg-green-left {
-            background-color: #eaf4e7;
-            text-align: left;
-        }
-        .bg-red-left {
-            background-color: #fbeaea;
-            text-align: left;
-        }
-        .small-note-2 {
-            font-size: 11.5px;
-            font-weight: 400;
-            display: block;
-            margin-top: 3px;
-        }
-    </style>
-
-    <table class="comp-table-2">
-        <thead>
-            <tr>
-                <th style="border: none; background: transparent;"></th>
-                <th class="th-model-2" style="width: 25%;">
-                    Random Forest
-                    <span class="small-note-2">(également testés :<br>régression logistique, k-NN,<br>SVM à noyau RBF, Gradient Boosting)</span>
-                </th>
-                <th class="th-model-2" style="width: 25.5%;">
-                    Réseau de neurones convolutif<br>1D (CNN)
-                </th>
-                <th class="th-model-2" style="width: 25.5%;">
-                    Auto-encodeur<br>convolutif (Conv1D-AE)
-                </th>
-            </tr>
-            <tr>
-                <th class="th-criteres-2">Critères</th>
-                <th colspan="3" style="background-color: #e6ecf5; border-bottom: none;"></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td colspan="4" class="sec-row-2">2. Avantages et limites (cadre projet CWRU)</td>
-            </tr>
-            <tr>
-                <td class="crit-col-2">Préparation des données</td>
-                <td class="bg-red-left">– Dépend de la qualité des indicateurs (choix et calcul manuels)</td>
-                <td class="bg-green-left">+ Pas de calcul d'indicateurs : apprend directement sur signal brut</td>
-                <td class="bg-green-left">+ Pas de calcul d'indicateurs</td>
-            </tr>
-            <tr>
-                <td class="crit-col-2">Mise en place et optimisation</td>
-                <td class="bg-green-left">+ Facile à mettre en place et à optimiser</td>
-                <td class="bg-red-left">– Complexe à optimiser et à maîtriser</td>
-                <td class="bg-red-left">– Complexe à optimiser et à maîtriser</td>
-            </tr>
-            <tr>
-                <td class="crit-col-2">Temps (coût) d'entraînement</td>
-                <td class="bg-green-left">+ Faible</td>
-                <td class="bg-red-left">– Temps de calcul plus long</td>
-                <td class="bg-red-left">– Temps d'entraînement élevé</td>
-            </tr>
-            <tr>
-                <td class="crit-col-2">Sensibilité aux conditions de fonctionnement</td>
-                <td class="bg-red-left">– Sensible aux variations de conditions : vitesse de rotation, charge, fréquence d'échantillonnage</td>
-                <td class="bg-green-left">+ Peu sensible aux variations de conditions</td>
-                <td class="bg-green-left">+ Peu sensible aux variations de conditions</td>
-            </tr>
-            <tr>
-                <td class="crit-col-2">Interprétabilité</td>
-                <td class="bg-green-left">+ Facile à interpréter (indicateurs physiques)</td>
-                <td class="bg-red-left">– Difficile à interpréter</td>
-                <td class="bg-red-left">– Difficile à interpréter</td>
-            </tr>
-        </tbody>
-    </table>
-    """
-
-    st.markdown(html_table_sec2, unsafe_allow_html=True)
+    st.markdown(
+        "- **La détection fonctionne** : sains et défauts se séparent nettement, dès l'énergie dans "
+        "la bande de résonance (RMS_bande).\n"
+        "- **La localisation fonctionne sur un roulement déjà vu** : la forêt aléatoire optimisée "
+        "classe presque toutes les fenêtres d'une charge jamais vue, sans fausse alerte ni défaut manqué.\n"
+        "- **Elle ne se généralise pas à un roulement nouveau**, ni la taille du défaut : sa prédiction "
+        "reste une piste pour l'expert, pas une décision.\n"
+        "- **La cause : dix roulements seulement et des pseudo-réplicats**, d'où une validation par "
+        "roulement et non par fenêtre.\n"
+        "- **Perspective** : plus de roulements (Paderborn) et un autoencodeur appris sur les signaux "
+        "sains pour donner l'alarme, la forêt aléatoire orientant ensuite le diagnostic."
+    )
