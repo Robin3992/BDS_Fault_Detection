@@ -1274,7 +1274,7 @@ if page == pages[6] :
     @st.cache_resource
     def charger_modele():
         bundle = joblib.load(MODELE_RF)
-        return bundle["modele"], bundle["scaler"]
+        return bundle["modele"]
 
 
     # --- Mise en page -----------------------------------------------------------------
@@ -1335,10 +1335,10 @@ if page == pages[6] :
             with st.spinner("Calcul des indicateurs (fenêtres de 0,2 s)..."):
                 table = table_fenetres(x, fs, rpm, roulement)
 
-            rf, scaler = charger_modele()
-            X = scaler.transform(table[FEATURES])     # INDISPENSABLE : mêmes stats que l'entraînement
-            table["prediction"] = rf.predict(X)
-            proba = pd.DataFrame(rf.predict_proba(X),
+            rf = charger_modele()
+            # X = scaler.transform(table[FEATURES])     # INDISPENSABLE : mêmes stats que l'entraînement
+            table["prediction"] = rf.predict(table[FEATURES])
+            proba = pd.DataFrame(rf.predict_proba(table[FEATURES]),
                                 columns=[LIBELLES.get(c, c) for c in rf.classes_])
 
             comptes = table["prediction"].value_counts()
@@ -1377,7 +1377,7 @@ if page == pages[6] :
             st.dataframe(tableau, hide_index=True)
 
             with st.expander("Détail fenêtre par fenêtre", expanded=False):
-                detail = table[["fenetre"] + FEATURES + ["pred."]].copy()
+                detail = table[["fenetre"] + FEATURES + ["prediction"]].copy()
                 for c in proba.columns:                      # une colonne de proba par classe, après "prediction"
                     detail[f"proba {c}"] = [f"{p:.0%}" for p in proba[c]]
                 st.dataframe(detail, hide_index=True, use_container_width=True)

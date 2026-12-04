@@ -75,19 +75,14 @@ def preparer_donnees():
         est_test  = table["charge_hp"] == charge_test
         assert est_train.any() and est_test.any(), "Train ou test vide"
 
-        X_tr_raw, X_te_raw = table.loc[est_train, features], table.loc[est_test, features]
+        X_train = table.loc[est_train, features]
+        X_test  = table.loc[est_test, features]
         y_train, y_test = table.loc[est_train, target], table.loc[est_test, target]
         g_train, g_test = table.loc[est_train, "fichier"], table.loc[est_test, "fichier"]
 
-        # Standardisation : fit sur le TRAIN uniquement (aucune fuite)
-        scaler = StandardScaler()
-        X_train = pd.DataFrame(scaler.fit_transform(X_tr_raw),
-                               columns=features, index=X_tr_raw.index)
-        X_test  = pd.DataFrame(scaler.transform(X_te_raw),
-                               columns=features, index=X_te_raw.index)
-        return X_train, X_test, y_train, y_test, g_train, g_test, scaler 
+        return X_train, X_test, y_train, y_test, g_train, g_test
 
-    X_train, X_test, y_train, y_test, g_train, g_test, scaler = TrainTestSplit(
+    X_train, X_test, y_train, y_test, g_train, g_test = TrainTestSplit(
         table, FEATURES, target=CIBLE, charge_test=3)
 
     # Équilibrage des classes UNIQUEMENT sur le train (le test reste complet)
@@ -97,7 +92,7 @@ def preparer_donnees():
 
     print(f"Train (DE, charges 0-2) : {len(X_train)} fenêtres | "
           f"Test (DE, charge 3) : {len(X_test)} fenêtres")
-    return X_train, X_test, y_train, y_test, g_train, g_test, scaler
+    return X_train, X_test, y_train, y_test, g_train, g_test
 
 
 # =====================================================================
@@ -186,17 +181,17 @@ def evaluer(rf, X_test, y_test,
 # =====================================================================
 if __name__ == "__main__":
     # 1. Préparation : train = DE charges 0-2, test = charge 3
-    X_train, X_test, y_train, y_test, g_train, g_test, scaler = preparer_donnees()
+    X_train, X_test, y_train, y_test, g_train, g_test = preparer_donnees()
 
     # 2. Entraînement avec optimisation des hyperparamètres
     #    (CV groupée par fichier grâce à g_train : pas de fuite entre plis)
-    # rf = optimiser_rf(X_train, y_train, groupes=g_train, grille=GRILLE_RF)
-    rf = entrainer_rf_rapide(X_train, y_train)
+    rf = optimiser_rf(X_train, y_train, groupes=g_train, grille=GRILLE_RF)
+    # rf = entrainer_rf_rapide(X_train, y_train)
 
     # Sauvegarde du modèle entraîné
     # joblib.dump(rf, RACINE / "Sources" / "Fitted_models"
     #             / "modele_RF_trained_DE_charge_0_1_2.joblib")
-    joblib.dump({"modele": rf, "scaler": scaler, "features": FEATURES},
+    joblib.dump({"modele": rf, "features": FEATURES},
             RACINE / "Sources" / "Fitted_models" / "modele_RF_trained_DE_charge_0_1_2.joblib")
     # Chargement du modèle sauvegardé (si besoin)
     # rf = joblib.load(RACINE / "Sources" / "Fitted_models"
