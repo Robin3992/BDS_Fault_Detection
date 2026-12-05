@@ -1110,7 +1110,7 @@ if page == pages[4] :          # Choix du modèle Machine Learning
                     "97 %",
                     "96 %",
                     "99 %",
-                    "99 %",
+                    "98 %",
                     "91 %",
                     "93 %",
                     "97 %",
